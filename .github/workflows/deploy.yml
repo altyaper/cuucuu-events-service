@@ -1,11 +1,44 @@
 name: Deploy
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image with the pinned model
+        run: docker build -t events-verify .
+      - name: Verify detection without model downloads or provider calls
+        run: |
+          docker run --rm -i --network none \
+            -e HF_HUB_OFFLINE=1 -e EVENT_OPENAI_API_KEY= events-verify python - <<'PY'
+          from fastapi.testclient import TestClient
+          from app.api import app
+
+          cases = [
+              (True, 'Invitan a Expo Viaja Juárez 2026', 'La Secretaría de Turismo invita a la comunidad a asistir este sábado 16 y domingo 17 de mayo a la quinta edición de la Expo Viaja Juárez en el centro de convenciones Injectronic. La entrada es libre.'),
+              (False, 'Choque deja dos lesionados', 'Dos personas resultaron lesionadas en un choque sobre la avenida principal. Paramédicos atendieron a los heridos y la policía abrió una investigación.'),
+          ]
+          with TestClient(app) as client:
+              assert client.get('/health').status_code == 200
+              for expected, title, body in cases:
+                  response = client.post('/get-event', json={'title': title, 'body': body, 'date': '2026-05-15'})
+                  assert response.status_code == 200, response.status_code
+                  result = response.json()
+                  assert result['is_event'] is expected, result
+                  if expected:
+                      assert result['start_date'] is not None, result
+          PY
+
   deploy:
+    if: github.event_name == 'push'
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - name: Pull latest code
@@ -23,4 +56,8 @@ jobs:
           username: root
           key: ${{ secrets.DROPLET_SSH_KEY }}
           command_timeout: 30m
-          script: cd /opt/cuucuu-events-service && docker compose up --build -d
+          script: |
+            set -e
+            cd /opt/cuucuu-events-service
+            docker compose build app
+            docker compose up -d --no-build --wait --wait-timeout 150 app
