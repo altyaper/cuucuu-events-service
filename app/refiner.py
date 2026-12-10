@@ -21,6 +21,7 @@ Responde ÚNICAMENTE con un objeto JSON con estos campos:
 - "end_time": hora de fin en formato HH:MM (24h) o null
 - "city": nombre de la ciudad
 - "venue": lugar específico (teatro, parque, centro de convenciones, etc.)
+- "evidence": cita textual y continua del artículo con la fecha, incluyendo el año, día de semana y hora si aparecen juntos
 - "event_type": una de: expo, festival, feria, concierto, taller, conferencia, presentación, función, carrera, desfile, inauguración, torneo, muestra, jornada, bazar, maratón, otro
 
 Reglas para fechas:
@@ -28,7 +29,8 @@ Reglas para fechas:
 - Si dice "mañana", suma un día a la fecha de publicación.
 - Si dice "este sábado", calcula la fecha del próximo sábado desde la fecha de publicación.
 - Si es un rango (ej. "del 8 al 10 de agosto"), incluye TODAS las fechas individuales.
-- Si no hay fecha mencionada, devuelve una lista vacía.
+- Respeta el año explícito y nunca muevas una fecha pasada a un año futuro.
+- Si no hay fecha mencionada, devuelve una lista vacía y evidence null.
 
 Si algún campo no se puede determinar, usa null (o lista vacía para dates).\
 """
@@ -78,7 +80,7 @@ def refine(title: str, content: str, published_at: datetime | None = None) -> di
             "event_type": data.get("event_type"),
             "admission": None,
             "organizer": None,
-            "evidence": None,
+            "evidence": data.get("evidence"),
         }
 
     except Exception as e:

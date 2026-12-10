@@ -10,6 +10,7 @@ class ArticleRequest(BaseModel):
     title: str = ""
     body: str = ""
     date: Optional[str] = None
+    published_at: Optional[str] = None
 
 
 class EventResponse(BaseModel):
@@ -28,4 +29,5 @@ class EventResponse(BaseModel):
     organizer: Optional[str] = None
     event_type: Optional[str] = None
     evidence: Optional[str] = None
+    date_verified: bool = False
     warnings: List[str] = []
